@@ -1,0 +1,6 @@
+# Keep test fixtures byte-identical on every platform (Windows would
+# otherwise convert line endings inside these mostly-ASCII files).
+* text=auto eol=lf
+*.pdf binary
+*.docx binary
+*.whl binary
