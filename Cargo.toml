@@ -10,7 +10,7 @@ repository = "https://github.com/yksanjo/ripdoc"
 rust-version = "1.80"
 
 [workspace.dependencies]
-ripdoc-core = { path = "crates/ripdoc-core" }
+ripdoc-core = { path = "crates/ripdoc-core", version = "0.1.0" }
 anyhow = "1"
 blake3 = "1"
 ego-tree = "0.11"
