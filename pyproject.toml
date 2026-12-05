@@ -3,7 +3,7 @@ requires = ["maturin>=1.5,<2"]
 build-backend = "maturin"
 
 [project]
-name = "ripdoc"
+name = "ripdoc-rag"
 description = "Fast document extraction and structure-aware chunking for RAG pipelines, written in Rust"
 readme = "README.md"
 requires-python = ">=3.9"

@@ -50,12 +50,18 @@ Every chunk gets a `doc_id` (BLAKE3 content hash), so identical files dedupe for
 
 ## Install
 
+```bash
+pip install ripdoc-rag        # Python package, imported as `ripdoc`
+cargo install ripdoc-cli     # the `ripdoc` CLI
+```
+
+Prebuilt `ripdoc` binaries for Linux, macOS and Windows are attached to each [GitHub release](https://github.com/yksanjo/ripdoc/releases). Wheels are abi3, so one wheel covers Python 3.9+.
+
 From source (needs Rust 1.80+):
 
 ```bash
-pip install maturin
-maturin develop --release        # Python package into the active venv
-cargo install --path crates/ripdoc-cli   # the `ripdoc` CLI
+pip install maturin && maturin develop --release
+cargo install --path crates/ripdoc-cli
 ```
 
 ## Python API

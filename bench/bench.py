@@ -1,6 +1,6 @@
 """Benchmark ripdoc against pypdf on a synthetic PDF corpus.
 
-    pip install ripdoc pypdf reportlab
+    pip install ripdoc-rag pypdf reportlab
     python bench/bench.py --docs 200 --pages 10
 
 The baseline is what many RAG tutorials do: pypdf page text, then a simple
