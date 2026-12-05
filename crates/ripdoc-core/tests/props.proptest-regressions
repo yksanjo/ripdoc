@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d09636e7bba6d7a4aa5418164ea438a47be864fb77cc7443b652750a29cbed60 # shrinks to doc = Document { source: "doc.md", format: Markdown, doc_id: "d", pages: None, blocks: [Block { kind: Heading { level: 1 }, text: "sensor", page: None }, Block { kind: Heading { level: 1 }, text: "sensor calibration sensor", page: None }, Block { kind: Paragraph, text: "calibration sensor sensor sensor sensor.", page: None }] }, opts = ChunkOptions { max_tokens: 16, overlap_tokens: 0, include_headings: false }

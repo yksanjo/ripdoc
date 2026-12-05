@@ -58,6 +58,8 @@ struct Piece {
     words: usize,
     page: Option<u32>,
     is_body: bool,
+    /// Set for buffered heading lines.
+    heading_level: Option<u8>,
 }
 
 impl Piece {
@@ -68,6 +70,14 @@ impl Piece {
             text,
             page,
             is_body,
+            heading_level: None,
+        }
+    }
+
+    fn heading(level: u8, text: &str, page: Option<u32>) -> Self {
+        Piece {
+            heading_level: Some(level),
+            ..Piece::new(format!("{HEADING_MARK}{text}"), page, false)
         }
     }
 }
@@ -175,7 +185,10 @@ impl<'a> Builder<'a> {
                 let used = self.tokens_with(None) + 1;
                 let room = self.budget().saturating_sub(used);
                 if room < 8 {
-                    self.current.push(piece);
+                    // The heading lines leave no room for content. Drop
+                    // them from the body; they stay in `heading_path`.
+                    self.current.clear();
+                    queue.push_front(piece.text);
                     continue;
                 }
                 let mut sub = split_to_fit(&piece.text, room);
@@ -193,8 +206,10 @@ impl<'a> Builder<'a> {
     fn add_heading(&mut self, level: u8, text: &str, page: Option<u32>) {
         self.flush(false);
         // Consecutive headings ("2 Methods" then "2.1 Data") stay together;
-        // drop any overlap carried from the previous section.
-        self.current.retain(is_heading_piece);
+        // drop any overlap carried from the previous section, and any
+        // buffered heading this one replaces (an empty sibling section).
+        self.current
+            .retain(|p| p.heading_level.is_some_and(|l| l < level));
         while self
             .headings
             .last()
@@ -207,8 +222,7 @@ impl<'a> Builder<'a> {
         // With breadcrumbs on, the heading is already in the prefix; don't
         // repeat it in the body.
         if !self.opts.include_headings {
-            self.current
-                .push(Piece::new(format!("{HEADING_MARK}{text}"), page, false));
+            self.current.push(Piece::heading(level, text, page));
         }
     }
 }
@@ -281,12 +295,22 @@ fn split_to_fit(text: &str, max_tokens: usize) -> Vec<String> {
             current = candidate;
             continue;
         }
-        if !current.is_empty() {
-            out.push(std::mem::take(&mut current));
-        }
-        if approx_tokens(sentence) <= max_tokens {
+        let lead_in = approx_tokens(&current);
+        if !current.is_empty() && lead_in > 0 && lead_in <= max_tokens / 4 {
+            // A short lead-in ("Claims.", "Questions?") would end up a chunk
+            // on its own; split it together with the next sentence instead.
+            let mut pieces = split_words(&candidate, max_tokens);
+            current = pieces.pop().unwrap_or_default();
+            out.extend(pieces);
+        } else if approx_tokens(sentence) <= max_tokens {
+            if !current.is_empty() {
+                out.push(std::mem::take(&mut current));
+            }
             current = sentence.to_string();
         } else {
+            if !current.is_empty() {
+                out.push(std::mem::take(&mut current));
+            }
             out.extend(split_words(sentence, max_tokens));
         }
     }
@@ -296,7 +320,21 @@ fn split_to_fit(text: &str, max_tokens: usize) -> Vec<String> {
     out
 }
 
+/// Split at word boundaries into as few pieces as fit, with sizes balanced
+/// so the last piece isn't a scrap ("to warranty@kestrel.example.").
 fn split_words(text: &str, max_tokens: usize) -> Vec<String> {
+    let greedy = split_words_greedy(text, max_tokens);
+    if greedy.len() < 2 {
+        return greedy;
+    }
+    let target = approx_tokens(text).div_ceil(greedy.len());
+    (target..max_tokens)
+        .map(|t| split_words_greedy(text, t))
+        .find(|pieces| pieces.len() <= greedy.len())
+        .unwrap_or(greedy)
+}
+
+fn split_words_greedy(text: &str, max_tokens: usize) -> Vec<String> {
     let mut out = Vec::new();
     let mut current = String::new();
     for word in text.split_whitespace() {
@@ -402,6 +440,45 @@ mod tests {
             doc_id: "id".into(),
             pages: None,
             blocks,
+        }
+    }
+
+    #[test]
+    fn short_lead_in_sentence_is_not_its_own_chunk() {
+        let text = "Claims. To file a claim, send the serial number printed under the solar \
+                    panel and a photo of the fault to warranty@kestrel.example.";
+        let opts = ChunkOptions {
+            max_tokens: 24,
+            overlap_tokens: 0,
+            include_headings: false,
+        };
+        let chunks = chunk_text(text, &opts);
+        assert!(chunks.len() > 1, "{chunks:?}");
+        assert!(chunks[0].starts_with("Claims. To file"), "{chunks:?}");
+        for c in &chunks {
+            assert!(approx_tokens(c) >= 8, "scrap chunk {c:?} in {chunks:?}");
+        }
+    }
+
+    /// Found by proptest: an empty sibling section's heading stayed in the
+    /// buffer and pushed the next chunk over budget.
+    #[test]
+    fn empty_sibling_heading_is_dropped() {
+        let d = doc(vec![
+            Block::new(BlockKind::Heading { level: 1 }, "sensor"),
+            Block::new(BlockKind::Heading { level: 1 }, "sensor calibration sensor"),
+            Block::new(
+                BlockKind::Paragraph,
+                "calibration sensor sensor sensor sensor.",
+            ),
+        ]);
+        let opts = ChunkOptions {
+            max_tokens: 16,
+            overlap_tokens: 0,
+            include_headings: false,
+        };
+        for c in chunk_document(&d, &opts) {
+            assert!(c.n_tokens <= 16, "{} tokens: {:?}", c.n_tokens, c.text);
         }
     }
 
