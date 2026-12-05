@@ -2,7 +2,7 @@
 
 **Fast document extraction and structure-aware chunking for RAG pipelines.** Written in Rust, usable from Python.
 
-![ripdoc vs pypdf + a fixed-size splitter on 200 PDFs](demo/ripdoc-demo.gif)
+![ripdoc vs pypdf + a fixed-size splitter on 200 PDFs](https://raw.githubusercontent.com/yksanjo/ripdoc/main/demo/ripdoc-demo.gif)
 
 <sub>Recorded in CI (`.github/workflows/demo.yml`) on a GitHub Actions runner: 200 synthetic PDFs, ripdoc on all cores vs pypdf in one process. For single-core numbers see [Benchmark](#benchmark).</sub>
 
