@@ -33,6 +33,20 @@ pub fn extract(html: &str) -> Result<(Vec<Block>, Option<u32>)> {
     Ok((blocks, None))
 }
 
+/// ARIA landmark roles that mark site chrome rather than content.
+const CHROME_ROLES: &[&str] = &["banner", "navigation", "contentinfo", "search"];
+
+/// Class name fragments for screen-reader-only text and skip links.
+const CHROME_CLASSES: &[&str] = &[
+    "sr-only",
+    "visually-hidden",
+    "visuallyhidden",
+    "screen-reader-text",
+    "skip-link",
+    "skip-to-content",
+];
+
+/// Hidden elements and page chrome: site headers, navigation, skip links.
 fn is_hidden(el: &scraper::node::Element) -> bool {
     el.attr("hidden").is_some()
         || el.attr("aria-hidden") == Some("true")
@@ -40,6 +54,13 @@ fn is_hidden(el: &scraper::node::Element) -> bool {
             .attr("style")
             .map(|s| s.replace(' ', "").contains("display:none"))
             .unwrap_or(false)
+        || el
+            .attr("role")
+            .is_some_and(|r| CHROME_ROLES.contains(&r.trim()))
+        || el.attr("class").is_some_and(|c| {
+            let c = c.to_ascii_lowercase();
+            CHROME_CLASSES.iter().any(|k| c.contains(k))
+        })
 }
 
 fn flush(loose: &mut String, blocks: &mut Vec<Block>) {
@@ -179,6 +200,23 @@ fn table_rows(table: ElementRef) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skips_site_chrome_but_keeps_article_headers() {
+        let html = r##"<html><body>
+            <a href="#start" class="js-skip-to-content">Skip to content</a>
+            <header role="banner"><h2 class="visuallyHidden_x">Navigation Menu</h2><a>Sign in</a></header>
+            <div role="search">Search or jump to</div>
+            <main id="start">
+              <article><header><h1>Advisory</h1></header><p>Patched in 0.5.15.</p></article>
+              <span class="sr-only">(opens in a new tab)</span>
+            </main>
+            <div role="contentinfo">Terms Privacy</div>
+        </body></html>"##;
+        let (blocks, _) = extract(html).unwrap();
+        let texts: Vec<&str> = blocks.iter().map(|b| b.text.as_str()).collect();
+        assert_eq!(texts, vec!["Advisory", "Patched in 0.5.15."]);
+    }
 
     #[test]
     fn extracts_structure_and_skips_boilerplate() {
