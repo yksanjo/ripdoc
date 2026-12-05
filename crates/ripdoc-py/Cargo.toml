@@ -1,0 +1,18 @@
+[package]
+name = "ripdoc-py"
+description = "Python bindings for ripdoc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "_ripdoc"
+crate-type = ["cdylib"]
+
+[dependencies]
+ripdoc-core.workspace = true
+pyo3.workspace = true
+rayon.workspace = true
