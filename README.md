@@ -2,6 +2,10 @@
 
 **Fast document extraction and structure-aware chunking for RAG pipelines.** Written in Rust, usable from Python.
 
+![ripdoc vs pypdf + a fixed-size splitter on 200 PDFs](demo/ripdoc-demo.gif)
+
+<sub>Recorded in CI (`.github/workflows/demo.yml`) on a GitHub Actions runner: 200 synthetic PDFs, ripdoc on all cores vs pypdf in one process. For single-core numbers see [Benchmark](#benchmark).</sub>
+
 Most RAG quality problems start before the first query: parsers flatten tables, page headers repeat in every chunk, and fixed-size splitters cut sections in half. ripdoc turns PDFs, Word files, HTML, Markdown and text into clean, retrieval-ready chunks, and does it several times faster than the usual Python pipeline.
 
 ```python
