@@ -1,0 +1,76 @@
+name: Record demo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [demo-recording]
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pypdf reportlab
+      - run: cargo build --release -p ripdoc-cli
+      - run: echo "$PWD/target/release" >> "$GITHUB_PATH"
+      - name: Write demo scripts
+        run: |
+          mkdir -p demo
+          cat > demo/make_corpus.py <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "bench")
+          import bench
+          out = Path("corpus"); out.mkdir(exist_ok=True)
+          bench.make_corpus(out, 200, 10)
+          print(len(list(out.glob("*.pdf"))), "PDFs")
+          PY
+          cat > demo/baseline.py <<'PY'
+          import sys, time
+          from pathlib import Path
+          sys.path.insert(0, "bench")
+          import bench
+          files = sorted(Path("corpus").glob("*.pdf"))
+          t = time.perf_counter()
+          chunks = bench.baseline(files)
+          print(f"pypdf + splitter: {len(files)} files -> {len(chunks)} chunks in {time.perf_counter()-t:.2f}s")
+          PY
+          cat > demo/run_demo.sh <<'SH'
+          set -e
+          echo '$ python demo/baseline.py        # pypdf + fixed-size splitter, 1 process'
+          python demo/baseline.py
+          echo
+          echo '$ ripdoc ingest corpus -o chunks.jsonl'
+          ripdoc ingest corpus -o chunks.jsonl
+          echo
+          echo '$ head -c 330 chunks.jsonl       # heading-aware chunk, headers/footers removed'
+          head -c 330 chunks.jsonl; echo
+          SH
+          cat > demo/demo.tape <<'TAPE'
+          Output demo/ripdoc-demo.gif
+          Set Shell "bash"
+          Set FontSize 16
+          Set Width 1200
+          Set Height 560
+          Set Padding 20
+          Set Theme "Dracula"
+          Set TypingSpeed 0
+          Type "bash demo/run_demo.sh"
+          Enter
+          Sleep 13s
+          TAPE
+      - run: python demo/make_corpus.py
+      - name: Dry run (real timings appear in this log)
+        run: bash demo/run_demo.sh
+      - uses: charmbracelet/vhs-action@v2
+        with:
+          path: demo/demo.tape
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ripdoc-demo
+          path: demo/ripdoc-demo.gif
